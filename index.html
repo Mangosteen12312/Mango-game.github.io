@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#176c42">
+  <meta name="description" content="NULL_OS v0.94 — a retro desktop mystery by Momin.">
+  <title>NULL_OS v0.94 — QA Desktop</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --panel: #c0c0c0;
+      --green: #176c42;
+      --green-dark: #07502e;
+      --green-light: #36a66a;
+      --ink: #101010;
+      --muted: #454545;
+      --outset: #fff #555 #555 #fff;
+      --inset: #555 #fff #fff #555;
+      --corruption: 0;
+      font-family: Tahoma, Verdana, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #071d14; color: var(--ink); }
+    button, input { font: inherit; }
+    button { color: var(--ink); }
+    #desktop {
+      position: relative; width: 100vw; height: 100dvh; overflow: hidden;
+      background:
+        radial-gradient(ellipse at 82% 18%, rgb(73 179 110 / 20%), transparent 42%),
+        linear-gradient(145deg, #20784a, #105b38 58%, #073d2a);
+      transition: background .5s ease;
+      isolation: isolate;
+    }
+    #desktop::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .14;
+      background-image: repeating-linear-gradient(0deg, transparent 0 3px, #00190d 4px);
+      z-index: 0;
+    }
+    #desktop::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background: #020b06; opacity: var(--corruption); transition: opacity .5s ease;
+    }
+    .desktop-icons {
+      position: absolute; z-index: 1; inset: 12px auto 44px 10px;
+      display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 90px);
+      grid-auto-columns: 90px; gap: 5px 6px; align-content: start; justify-content: start;
+    }
+    .desktop-icon {
+      width: 84px; min-height: 82px; padding: 5px 3px; border: 1px solid transparent;
+      color: #fff; background: transparent; text-shadow: 1px 1px 2px #111;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      gap: 4px; cursor: pointer; touch-action: manipulation;
+    }
+    .desktop-icon:hover, .desktop-icon:focus-visible, .desktop-icon.selected {
+      outline: 1px dotted #fff; border-color: rgb(255 255 255 / 28%);
+      background: rgb(255 255 255 / 13%);
+    }
+    .desktop-icon .glyph { font-size: 32px; line-height: 36px; filter: drop-shadow(1px 2px 1px #222); }
+    .desktop-icon .label { font-size: 12px; line-height: 15px; text-align: center; overflow-wrap: anywhere; }
+    .window {
+      position: absolute; z-index: 5; min-width: 290px; min-height: 150px;
+      display: flex; flex-direction: column; padding: 3px; background: var(--panel);
+      border-style: solid; border-width: 2px; border-color: #fff #333 #333 #fff;
+      box-shadow: 2px 3px 7px rgb(0 0 0 / 35%);
+    }
+    .window.active { box-shadow: 3px 5px 13px rgb(0 0 0 / 42%); }
+    .titlebar {
+      height: 25px; min-height: 25px; display: flex; align-items: center; gap: 6px;
+      padding: 2px 3px 2px 5px; background: linear-gradient(90deg, var(--green-dark), var(--green));
+      color: white; font-size: 13px; font-weight: bold; cursor: grab; user-select: none;
+      touch-action: none;
+    }
+    .titlebar:active { cursor: grabbing; }
+    .titlebar-icon { font-size: 16px; }
+    .titlebar-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .window-controls { display: flex; gap: 3px; }
+    .win-control, .retro-button {
+      border: 2px solid; border-color: #fff #555 #555 #fff; background: var(--panel);
+      border-radius: 0; min-width: 22px; min-height: 20px; padding: 0 5px;
+      line-height: 16px; font-weight: bold; cursor: pointer;
+    }
+    .win-control:active, .retro-button:active, .retro-button.pressed {
+      border-color: #555 #fff #fff #555; padding-top: 1px; padding-left: 6px;
+    }
+    .window-body { flex: 1; min-height: 0; overflow: auto; padding: 10px; }
+    .window-body.game-body { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .app-heading { margin: 0; font-size: 15px; }
+    .instructions { margin: 0; max-width: 600px; color: #242424; font-size: 12px; line-height: 1.45; text-align: center; }
+    .status-line {
+      width: 100%; min-height: 24px; padding: 4px 6px; border: 2px solid;
+      border-color: #777 #fff #fff #777; background: #e4e4e4; font: 12px "Courier New", monospace;
+    }
+    .game-canvas {
+      display: block; max-width: min(100%, 480px); height: auto; background: #101b15;
+      border: 2px solid; border-color: #666 #fff #fff #666; image-rendering: pixelated;
+      touch-action: none;
+    }
+    .button-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 7px; }
+    .retro-button { min-height: 26px; padding: 2px 10px; font-size: 12px; font-weight: normal; }
+    .goal-badge {
+      padding: 4px 7px; color: #103c25; background: #dbf3df; border: 1px solid #49815b;
+      font: bold 11px "Courier New", monospace; text-align: center;
+    }
+    .notepad {
+      min-height: 100%; padding: 14px; background: #fffef1; border: 2px solid;
+      border-color: #777 #fff #fff #777; font: 14px/1.6 "Courier New", monospace;
+      white-space: pre-wrap;
+    }
+    .notepad h2 { margin: 0 0 10px; font: bold 18px Tahoma, sans-serif; }
+    .notepad p { margin: 0 0 10px; }
+    .vault-form { width: min(100%, 330px); display: grid; gap: 10px; margin: auto; }
+    .vault-form label { display: grid; gap: 4px; font-size: 12px; font-weight: bold; }
+    .retro-input {
+      padding: 6px; border: 2px solid; border-color: #555 #fff #fff #555;
+      background: white; font: 15px "Courier New", monospace;
+    }
+    .terminal {
+      width: 100%; min-height: 310px; display: flex; flex-direction: column; gap: 7px;
+      padding: 10px; color: #77f28d; background: #07100b;
+      border: 2px solid; border-color: #555 #fff #fff #555;
+      font: 13px/1.45 "Courier New", monospace;
+    }
+    .terminal-output { flex: 1; min-height: 180px; overflow: auto; white-space: pre-wrap; }
+    .terminal-form { display: flex; gap: 7px; align-items: center; }
+    .terminal-form input {
+      flex: 1; min-width: 0; border: 0; outline: 0; color: #b7ffc2;
+      background: transparent; font: inherit; caret-color: #b7ffc2;
+    }
+    .mines-board { display: grid; grid-template-columns: repeat(8, 34px); gap: 2px; padding: 4px; background: #777; }
+    .mine-cell {
+      width: 34px; height: 34px; padding: 0; border: 2px solid; border-color: #fff #555 #555 #fff;
+      background: #c0c0c0; font: bold 15px "Courier New", monospace; cursor: pointer;
+    }
+    .mine-cell.revealed { border: 1px solid #999; background: #ddd; cursor: default; }
+    .mine-cell.mine-hit { background: #f66; }
+    .mine-cell[data-number="1"] { color: #00f; }
+    .mine-cell[data-number="2"] { color: #168000; }
+    .mine-cell[data-number="3"] { color: #d00; }
+    .mine-cell[data-number="4"] { color: #000080; }
+    .start-menu {
+      position: absolute; z-index: 999; bottom: 40px; left: 3px; width: 245px; max-height: min(70vh, 500px);
+      overflow: auto; padding: 4px; background: var(--panel); border: 2px solid;
+      border-color: #fff #333 #333 #fff; box-shadow: 2px 3px 8px #1118;
+    }
+    .start-brand {
+      display: flex; align-items: center; gap: 10px; padding: 8px; margin-bottom: 4px;
+      background: var(--green-dark); color: white; font-weight: bold; letter-spacing: 1px;
+    }
+    .start-brand span:first-child { font-size: 28px; }
+    .menu-item {
+      display: flex; width: 100%; gap: 9px; align-items: center; padding: 7px 8px;
+      border: 0; background: transparent; text-align: left; cursor: pointer; font-size: 13px;
+    }
+    .menu-item:hover, .menu-item:focus-visible { color: white; background: var(--green); outline: 0; }
+    .menu-divider { height: 1px; margin: 4px; background: #777; border-bottom: 1px solid #fff; }
+    .taskbar {
+      position: absolute; z-index: 1000; inset: auto 0 0; height: 40px; padding: 3px;
+      display: flex; align-items: center; gap: 4px; background: var(--panel);
+      border-top: 2px solid #fff; box-shadow: 0 -1px 3px #1115;
+    }
+    .start-button { min-width: 78px; height: 31px; font-size: 13px; font-weight: bold; }
+    .start-button .start-logo { color: var(--green-dark); font-size: 15px; margin-right: 4px; }
+    .task-tabs { display: flex; flex: 1; min-width: 0; gap: 3px; overflow: auto hidden; }
+    .task-tab {
+      flex: 0 1 165px; min-width: 70px; max-width: 165px; height: 30px; overflow: hidden;
+      white-space: nowrap; text-overflow: ellipsis; text-align: left; font-size: 11px;
+    }
+    .task-tab.active { border-color: #555 #fff #fff #555; font-weight: bold; }
+    .integrity { width: min(180px, 19vw); min-width: 92px; }
+    .integrity-label { display: flex; justify-content: space-between; font: 10px "Courier New", monospace; }
+    .integrity-track { height: 9px; padding: 1px; border: 1px solid #555; background: #eee; }
+    .integrity-fill { height: 100%; width: 100%; background: #17a44e; transition: width .4s, background .4s; }
+    .clock { min-width: 60px; padding: 5px; border: 2px solid; border-color: #777 #fff #fff #777; text-align: center; font-size: 11px; }
+    .toast-stack {
+      position: absolute; z-index: 1100; right: 12px; bottom: 50px; display: grid; gap: 7px;
+      width: min(330px, calc(100vw - 24px)); pointer-events: none;
+    }
+    .toast {
+      padding: 10px 12px; background: #efffee; border: 2px solid;
+      border-color: #fff #555 #555 #fff; box-shadow: 2px 3px 8px #1118;
+      font-size: 12px; animation: toast-in .18s ease-out;
+    }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .glitch-flash { animation: glitch .38s steps(2, end) 3; }
+    @keyframes glitch {
+      0% { filter: none; }
+      25% { filter: hue-rotate(70deg) contrast(1.5); transform: translateX(3px); }
+      50% { filter: invert(.16); transform: translateX(-3px); }
+      75% { filter: hue-rotate(-65deg); transform: translateY(2px); }
+    }
+    .firewall-overlay {
+      position: absolute; z-index: 800; inset: 0 0 40px; overflow: hidden;
+      background: rgb(3 14 8 / 66%); color: white;
+    }
+    .firewall-hud {
+      position: absolute; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%);
+      width: min(410px, calc(100% - 24px)); padding: 9px; border: 2px solid #e8ffe9;
+      background: #08170df2; text-align: center; font: bold 13px "Courier New", monospace;
+    }
+    .virus-window {
+      position: absolute; width: 142px; height: 72px; border: 2px solid;
+      border-color: #ffb1b1 #540000 #540000 #ffb1b1; background: #a00000;
+      box-shadow: 3px 4px 10px #000b; color: white; cursor: crosshair;
+    }
+    .virus-title {
+      height: 20px; padding: 2px 4px; background: #d50000; font: bold 12px "Courier New", monospace;
+    }
+    .virus-zap {
+      width: 100%; height: 48px; border: 0; background: #720000; color: #fff;
+      font: bold 14px "Courier New", monospace; cursor: crosshair;
+    }
+    .victory-screen {
+      position: fixed; z-index: 1500; inset: 0; display: grid; place-items: center;
+      padding: 20px; background: #062416f2; color: #c6ffd2;
+      font-family: "Courier New", monospace;
+    }
+    .victory-card {
+      width: min(580px, 100%); padding: 26px; border: 2px solid #79dd91;
+      background: #07130b; box-shadow: 0 0 36px #45e17855; text-align: center;
+    }
+    .victory-card h1 { margin: 0 0 8px; color: #9effb0; font-size: clamp(24px, 6vw, 39px); }
+    .victory-card p { line-height: 1.6; }
+    .creator-credit { color: #d3ffe0; font-size: 11px; }
+    @media (max-width: 620px) {
+      .desktop-icons { grid-template-rows: repeat(8, 78px); grid-auto-columns: 76px; gap: 3px; inset: 5px auto 44px 4px; }
+      .desktop-icon { width: 73px; min-height: 72px; padding: 2px; }
+      .desktop-icon .glyph { font-size: 28px; line-height: 31px; }
+      .desktop-icon .label { font-size: 11px; }
+      .window { min-width: min(290px, calc(100vw - 12px)); }
+      .integrity { width: 84px; min-width: 84px; }
+      .integrity-label { font-size: 9px; }
+      .clock { min-width: 51px; padding: 5px 2px; font-size: 10px; }
+      .task-tab { flex-basis: 110px; }
+      .mines-board { grid-template-columns: repeat(8, min(34px, 9vw)); }
+      .mine-cell { width: min(34px, 9vw); height: min(34px, 9vw); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="desktop" aria-label="NULL_OS desktop">
+    <div id="desktop-icons" class="desktop-icons" aria-label="Desktop applications"></div>
+    <div id="window-layer"></div>
+    <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    <div id="start-menu" class="start-menu" hidden></div>
+    <footer class="taskbar">
+      <button id="start-button" class="retro-button start-button" type="button" aria-expanded="false">
+        <span class="start-logo" aria-hidden="true">▦</span>Start
+      </button>
+      <div id="task-tabs" class="task-tabs" aria-label="Open applications"></div>
+      <div class="integrity" aria-label="System integrity">
+        <div class="integrity-label"><span>INTEGRITY</span><strong id="integrity-value">100%</strong></div>
+        <div class="integrity-track"><div id="integrity-fill" class="integrity-fill"></div></div>
+      </div>
+      <button id="mute-button" class="retro-button" type="button" aria-label="Mute sounds" title="Toggle sound">♫</button>
+      <time id="clock" class="clock" aria-label="Current time"></time>
+    </footer>
+  </main>
+  <script>
+    "use strict";
+    const SAVE_KEY = "null_os_save_v1";
+    const DEFAULT_UNLOCKS = ["readme", "snake", "vault"];
+    const APP_REGISTRY = Object.create(null);
+
+    function registerApp(app) {
+      APP_REGISTRY[app.id] = app;
+    }
+    function makeApp(id, title, icon, unlockedByDefault, mount) {
+      return { id, title, icon, unlockedByDefault, mount, unmount() {} };
+    }
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+    function safeText(value) { return String(value ?? ""); }
+
+    const OS = (() => {
+      const desktop = document.getElementById("desktop");
+      const iconHost = document.getElementById("desktop-icons");
+      const windowLayer = document.getElementById("window-layer");
+      const taskTabs = document.getElementById("task-tabs");
+      const menu = document.getElementById("start-menu");
+      const toastHost = document.getElementById("toast-stack");
+      const openWindows = new Map();
+      let nextZ = 10;
+      let focusedId = null;
+      let muted = false;
+      let audioContext = null;
+      let corruptionLevel = 0;
+
+      function freshState() {
+        return {
+          unlockedApps: DEFAULT_UNLOCKS.slice(), spawnedFiles: [], completedGoals: [],
+          bestScores: {}, startedAt: Date.now(), completionTime: null, newGamePlus: 0
+        };
+      }
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return freshState();
+          const saved = JSON.parse(raw);
+          const state = freshState();
+          if (Array.isArray(saved.unlockedApps)) state.unlockedApps = [...new Set([...DEFAULT_UNLOCKS, ...saved.unlockedApps.filter(x => typeof x === "string")])];
+          if (Array.isArray(saved.spawnedFiles)) state.spawnedFiles = [...new Set(saved.spawnedFiles.filter(x => typeof x === "string"))];
+          if (Array.isArray(saved.completedGoals)) state.completedGoals = [...new Set(saved.completedGoals.filter(x => typeof x === "string"))];
+          if (saved.bestScores && typeof saved.bestScores === "object" && !Array.isArray(saved.bestScores)) state.bestScores = saved.bestScores;
+          if (Number.isFinite(saved.startedAt)) state.startedAt = saved.startedAt;
+          if (Number.isFinite(saved.completionTime)) state.completionTime = saved.completionTime;
+          if (Number.isInteger(saved.newGamePlus)) state.newGamePlus = saved.newGamePlus;
+          return state;
+        } catch (error) {
+          console.error("Could not read NULL_OS save data:", error);
+          return freshState();
+        }
+      }
+      let state = loadState();
+      function save() {
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+        catch (error) { console.error("Could not save NULL_OS progress:", error); toast("Save failed — browser storage is unavailable.", "error"); }
+      }
+      function appIsAvailable(id) {
+        const app = APP_REGISTRY[id];
+        return Boolean(app && (app.unlockedByDefault || state.unlockedApps.includes(id) || state.spawnedFiles.includes(id)));
+      }
+      function notify(title, message, appId) {
+        const item = el("button", "menu-item", `${APP_REGISTRY[appId]?.icon || "📄"}  ${title}`);
+        item.type = "button";
+        item.addEventListener("click", () => { closeStartMenu(); openApp(appId); });
+        return item;
+      }
+      function renderIcons() {
+        iconHost.replaceChildren();
+        const all = Object.values(APP_REGISTRY).filter(app => appIsAvailable(app.id));
+        for (const app of all) {
+          const button = el("button", "desktop-icon");
+          button.type = "button";
+          button.setAttribute("aria-label", `Open ${app.title}`);
+          button.title = `Click to open ${app.title}`;
+          button.append(el("span", "glyph", app.icon), el("span", "label", app.title));
+          button.addEventListener("click", () => {
+            iconHost.querySelectorAll(".selected").forEach(node => node.classList.remove("selected"));
+            button.classList.add("selected");
+            openApp(app.id);
+          });
+          iconHost.append(button);
+        }
+      }
+      function renderMenu() {
+        menu.replaceChildren();
+        const brand = el("div", "start-brand");
+        brand.append(el("span", "", "▦"), el("span", "", "NULL_OS v0.94"));
+        menu.append(brand);
+        for (const app of Object.values(APP_REGISTRY).filter(entry => appIsAvailable(entry.id))) {
+          menu.append(notify(app.title, "", app.id));
+        }
+        const divider = el("div", "menu-divider");
+        divider.setAttribute("role", "separator");
+        menu.append(divider);
+        const reset = el("button", "menu-item", "↻  Reset Save Data");
+        reset.type = "button";
+        reset.addEventListener("click", resetSave);
+        menu.append(reset);
+      }
+      function renderTaskbar() {
+        taskTabs.replaceChildren();
+        for (const [id, record] of openWindows) {
+          const tab = el("button", `retro-button task-tab${id === focusedId ? " active" : ""}`, `${record.app.icon} ${record.app.title}`);
+          tab.type = "button";
+          tab.title = record.app.title;
+          tab.addEventListener("click", () => {
+            if (record.minimized) {
+              record.win.hidden = false;
+              record.minimized = false;
+            } else if (focusedId === id) {
+              record.win.hidden = true;
+              record.minimized = true;
+              if (focusedId === id) focusedId = null;
+            }
+            if (!record.minimized) focusWindow(id);
+            renderTaskbar();
+          });
+          taskTabs.append(tab);
+        }
+      }
+      function updateIntegrity() {
+        const patches = state.completedGoals.length;
+        const value = Math.max(0, 100 - patches * 25);
+        document.getElementById("integrity-value").textContent = `${value}%`;
+        document.getElementById("integrity-fill").style.width = `${value}%`;
+        document.getElementById("integrity-fill").style.background = value > 50 ? "#17a44e" : value > 0 ? "#b4a21a" : "#b31e1e";
+        corruptionLevel = Math.min(1, patches / 4);
+        desktop.style.setProperty("--corruption", String(corruptionLevel * .62));
+        desktop.classList.toggle("corrupted", corruptionLevel > 0);
+      }
+      function focusWindow(id) {
+        const record = openWindows.get(id);
+        if (!record) return;
+        for (const [otherId, other] of openWindows) other.win.classList.toggle("active", otherId === id);
+        record.win.hidden = false;
+        record.minimized = false;
+        record.win.style.zIndex = String(++nextZ);
+        focusedId = id;
+        renderTaskbar();
+      }
+      function toast(message, type = "info") {
+        const item = el("div", "toast", message);
+        item.setAttribute("role", "status");
+        if (type === "error") item.style.borderLeft = "5px solid #bb2222";
+        toastHost.append(item);
+        const id = setTimeout(() => item.remove(), 4200);
+        return id;
+      }
+      function playSound(type = "click") {
+        if (muted) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          if (!audioContext) audioContext = new AudioCtx();
+          if (audioContext.state === "suspended") audioContext.resume();
+          const now = audioContext.currentTime;
+          const tones = {
+            click: [520, .045, "square"], error: [155, .14, "sawtooth"],
+            win: [660, .22, "sine"], blip: [760, .07, "sine"], glitch: [95, .19, "sawtooth"]
+          };
+          const [frequency, duration, wave] = tones[type] || tones.click;
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.type = wave;
+          oscillator.frequency.setValueAtTime(frequency, now);
+          if (type === "win") oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.5, now + duration);
+          if (type === "glitch") oscillator.frequency.exponentialRampToValueAtTime(38, now + duration);
+          gain.gain.setValueAtTime(.0001, now);
+          gain.gain.exponentialRampToValueAtTime(.1, now + .012);
+          gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+          oscillator.connect(gain); gain.connect(audioContext.destination);
+          oscillator.start(now); oscillator.stop(now + duration + .01);
+        } catch (error) { console.error("Audio playback failed:", error); }
+      }
+      function makeApi(id, record) {
+        const resources = record.resources;
+        function trackedTimeout(fn, delay) {
+          const timer = setTimeout(() => { resources.timeouts.delete(timer); fn(); }, delay);
+          resources.timeouts.add(timer); return timer;
+        }
+        return {
+          state,
+          playSound,
+          toast,
+          unlockApp(appId) {
+            if (!APP_REGISTRY[appId]) { console.error(`Unknown app: ${appId}`); return; }
+            if (!state.unlockedApps.includes(appId)) {
+              state.unlockedApps.push(appId); save(); renderIcons(); renderMenu();
+            }
+          },
+          spawnFile(fileId) {
+            if (!APP_REGISTRY[fileId]) { console.error(`Unknown file app: ${fileId}`); return; }
+            if (!state.spawnedFiles.includes(fileId)) {
+              state.spawnedFiles.push(fileId); save(); renderIcons(); renderMenu();
+            }
+          },
+          completeGoal(goalId) {
+            if (!state.completedGoals.includes(goalId)) {
+              state.completedGoals.push(goalId); save(); updateIntegrity();
+            }
+          },
+          updateBestScore(gameId, score) {
+            const previous = Number(state.bestScores[gameId]) || 0;
+            if (score > previous) { state.bestScores[gameId] = score; save(); }
+          },
+          on(element, eventName, handler, options = {}) {
+            element.addEventListener(eventName, handler, { ...options, signal: record.abort.signal });
+          },
+          onKey(handler) {
+            const listener = event => {
+              if (focusedId !== id || record.minimized || record.win.hidden) return;
+              if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+              handler(event);
+            };
+            window.addEventListener("keydown", listener, { signal: record.abort.signal });
+          },
+          setInterval(fn, delay) {
+            const timer = setInterval(fn, delay); resources.intervals.add(timer); return timer;
+          },
+          clearInterval(timer) { clearInterval(timer); resources.intervals.delete(timer); },
+          setTimeout: trackedTimeout,
+          clearTimeout(timer) { clearTimeout(timer); resources.timeouts.delete(timer); },
+          requestAnimationFrame(fn) {
+            let frame;
+            frame = requestAnimationFrame(time => { resources.frames.delete(frame); fn(time); });
+            resources.frames.add(frame); return frame;
+          },
+          cancelAnimationFrame(frame) { cancelAnimationFrame(frame); resources.frames.delete(frame); },
+          startFirewall(onWin, onLose) { return startFirewall(id, record, onWin, onLose); },
+          close() { closeWindow(id); },
+          isFocused() { return focusedId === id; }
+        };
+      }
+      function dispose(record) {
+        try { record.app.unmount(); }
+        catch (error) { console.error(`Failed to unmount ${record.app.title}:`, error); }
+        record.abort.abort();
+        for (const timer of record.resources.intervals) clearInterval(timer);
+        for (const timer of record.resources.timeouts) clearTimeout(timer);
+        for (const frame of record.resources.frames) cancelAnimationFrame(frame);
+        record.resources.intervals.clear(); record.resources.timeouts.clear(); record.resources.frames.clear();
+        if (record.cleanup) record.cleanup();
+      }
+      function closeWindow(id) {
+        const record = openWindows.get(id);
+        if (!record) return;
+        dispose(record);
+        record.win.remove();
+        openWindows.delete(id);
+        if (focusedId === id) {
+          focusedId = null;
+          const remaining = [...openWindows.keys()].pop();
+          if (remaining) focusWindow(remaining);
+        }
+        renderTaskbar();
+      }
+      function openApp(id) {
+        if (!appIsAvailable(id)) { toast("That application is still locked.", "error"); playSound("error"); return; }
+        const existing = openWindows.get(id);
+        if (existing) { focusWindow(id); closeStartMenu(); return; }
+        const app = APP_REGISTRY[id];
+        if (!app) { console.error(`Missing app registration: ${id}`); return; }
+        const win = el("section", "window");
+        win.dataset.appId = id;
+        win.setAttribute("role", "dialog");
+        win.setAttribute("aria-label", app.title);
+        const titlebar = el("header", "titlebar");
+        titlebar.append(el("span", "titlebar-icon", app.icon), el("span", "titlebar-title", app.title));
+        const controls = el("div", "window-controls");
+        const minimize = el("button", "win-control", "_");
+        minimize.type = "button"; minimize.setAttribute("aria-label", "Minimize");
+        const close = el("button", "win-control", "×");
+        close.type = "button"; close.setAttribute("aria-label", "Close");
+        controls.append(minimize, close); titlebar.append(controls);
+        const body = el("div", "window-body");
+        win.append(titlebar, body); windowLayer.append(win);
+        const width = Math.max(160, Math.min(560, window.innerWidth - 12));
+        const height = Math.max(150, Math.min(540, window.innerHeight - 52));
+        win.style.width = `${width}px`;
+        win.style.height = `${height}px`;
+        const count = openWindows.size;
+        win.style.left = `${Math.max(4, Math.min(window.innerWidth - width - 8, 58 + count * 24))}px`;
+        win.style.top = `${Math.max(4, Math.min(window.innerHeight - height - 50, 34 + count * 22))}px`;
+        const record = {
+          app, win, body, minimized: false, abort: new AbortController(), cleanup: null,
+          resources: { intervals: new Set(), timeouts: new Set(), frames: new Set() }
+        };
+        openWindows.set(id, record);
+        const api = makeApi(id, record);
+        close.addEventListener("click", () => closeWindow(id), { signal: record.abort.signal });
+        minimize.addEventListener("click", () => {
+          win.hidden = true; record.minimized = true;
+          if (focusedId === id) focusedId = null;
+          renderTaskbar();
+        }, { signal: record.abort.signal });
+        win.addEventListener("pointerdown", () => focusWindow(id), { signal: record.abort.signal });
+        let drag = null;
+        titlebar.addEventListener("pointerdown", event => {
+          if (event.target.closest(".window-controls")) return;
+          focusWindow(id);
+          const rect = win.getBoundingClientRect();
+          drag = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+          titlebar.setPointerCapture(event.pointerId);
+        }, { signal: record.abort.signal });
+        titlebar.addEventListener("pointermove", event => {
+          if (!drag) return;
+          const maxX = Math.max(0, window.innerWidth - win.offsetWidth);
+          const maxY = Math.max(0, window.innerHeight - 40 - win.offsetHeight);
+          win.style.left = `${Math.max(0, Math.min(maxX, event.clientX - drag.x))}px`;
+          win.style.top = `${Math.max(0, Math.min(maxY, event.clientY - drag.y))}px`;
+        }, { signal: record.abort.signal });
+        titlebar.addEventListener("pointerup", () => { drag = null; }, { signal: record.abort.signal });
+        titlebar.addEventListener("pointercancel", () => { drag = null; }, { signal: record.abort.signal });
+        try { app.mount(body, api); }
+        catch (error) {
+          console.error(`Could not mount ${app.title}:`, error);
+          closeWindow(id);
+          toast(`${app.title} could not start.`, "error");
+          return;
+        }
+        focusWindow(id); closeStartMenu(); playSound("click");
+      }
+      function closeStartMenu() {
+        menu.hidden = true;
+        document.getElementById("start-button").setAttribute("aria-expanded", "false");
+      }
+      function openStartMenu() {
+        renderMenu(); menu.hidden = !menu.hidden;
+        document.getElementById("start-button").setAttribute("aria-expanded", String(!menu.hidden));
+      }
+      function resetSave() {
+        if (!window.confirm("Reset all NULL_OS progress and start a fresh QA session?")) return;
+        for (const id of [...openWindows.keys()]) closeWindow(id);
+        const plus = state.newGamePlus + (state.completedGoals.includes("firewall") ? 1 : 0);
+        state = freshState(); state.newGamePlus = plus;
+        try { localStorage.removeItem(SAVE_KEY); } catch (error) { console.error("Could not clear save data:", error); }
+        save(); updateIntegrity(); renderIcons(); renderMenu(); closeStartMenu();
+        toast("Save data reset. A fresh QA session is ready.");
+        openApp("readme");
+      }
+      function startFirewall(terminalId, terminalRecord, onWin, onLose) {
+        const overlay = el("div", "firewall-overlay");
+        overlay.setAttribute("role", "dialog");
+        overlay.setAttribute("aria-label", "Firewall Defense");
+        const hud = el("div", "firewall-hud");
+        overlay.append(hud); desktop.append(overlay);
+        let zapped = 0, spawned = 0, remaining = 15, ended = false;
+        const viruses = new Set();
+        function updateHud() { hud.textContent = `FIREWALL DEFENSE  ·  ZAPPED ${zapped}/12  ·  ${remaining.toFixed(1)}s`; }
+        function finish(won) {
+          if (ended) return;
+          ended = true;
+          if (timer) clearInterval(timer);
+          if (countdown) clearInterval(countdown);
+          viruses.forEach(node => node.remove()); viruses.clear();
+          overlay.remove();
+          terminalRecord.cleanup = null;
+          if (won) onWin(); else onLose();
+        }
+        function spawnVirus() {
+          if (ended || spawned >= 12) return;
+          spawned++;
+          const virus = el("div", "virus-window");
+          virus.style.left = `${Math.max(4, Math.random() * Math.max(10, window.innerWidth - 152))}px`;
+          virus.style.top = `${Math.max(80, 70 + Math.random() * Math.max(10, window.innerHeight - 190))}px`;
+          const title = el("div", "virus-title", "SYSTEM ERROR");
+          const zap = el("button", "virus-zap", "[VIRUS]  ZAP");
+          zap.type = "button";
+          zap.addEventListener("click", () => {
+            if (ended) return;
+            viruses.delete(virus); virus.remove(); zapped++;
+            playSound("blip"); updateHud();
+            if (zapped >= 12) finish(true);
+          }, { signal: terminalRecord.abort.signal });
+          virus.append(title, zap); overlay.append(virus); viruses.add(virus);
+          updateHud();
+        }
+        updateHud();
+        for (let i = 0; i < 12; i++) {
+          let timeout;
+          timeout = setTimeout(() => {
+            terminalRecord.resources.timeouts.delete(timeout);
+            spawnVirus();
+          }, i * 570);
+          terminalRecord.resources.timeouts.add(timeout);
+        }
+        const timer = setInterval(() => {
+          remaining = Math.max(0, remaining - .1); updateHud();
+          if (remaining <= 0) finish(false);
+        }, 100);
+        terminalRecord.resources.intervals.add(timer);
+        const cleanup = () => {
+          if (ended) return;
+          ended = true; clearInterval(timer);
+          terminalRecord.resources.intervals.delete(timer);
+          overlay.remove(); viruses.forEach(node => node.remove()); viruses.clear();
+        };
+        terminalRecord.cleanup = cleanup;
+        return cleanup;
+      }
+      function updateClock() {
+        const now = new Date();
+        document.getElementById("clock").textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      }
+      document.getElementById("start-button").addEventListener("click", openStartMenu);
+      document.getElementById("mute-button").addEventListener("click", event => {
+        muted = !muted;
+        event.currentTarget.textContent = muted ? "♫̸" : "♫";
+        event.currentTarget.setAttribute("aria-label", muted ? "Unmute sounds" : "Mute sounds");
+        if (!muted) playSound("click");
+      });
+      document.addEventListener("pointerdown", event => {
+        if (!menu.hidden && !menu.contains(event.target) && !event.target.closest("#start-button")) closeStartMenu();
+      });
+      window.addEventListener("resize", () => {
+        for (const record of openWindows.values()) {
+          const maxX = Math.max(0, window.innerWidth - record.win.offsetWidth);
+          const maxY = Math.max(0, window.innerHeight - 40 - record.win.offsetHeight);
+          record.win.style.left = `${Math.min(parseFloat(record.win.style.left) || 0, maxX)}px`;
+          record.win.style.top = `${Math.min(parseFloat(record.win.style.top) || 0, maxY)}px`;
+        }
+      });
+      setInterval(updateClock, 1000);
+      updateClock();
+      return {
+        get state() { return state; },
+        openApp, toast, playSound, save, appIsAvailable,
+        refresh() { renderIcons(); renderMenu(); updateIntegrity(); },
+        completeGoal(goal) {
+          if (!state.completedGoals.includes(goal)) {
+            state.completedGoals.push(goal); save(); updateIntegrity();
+          }
+        },
+        unlockApp(id) {
+          if (!state.unlockedApps.includes(id)) { state.unlockedApps.push(id); save(); renderIcons(); renderMenu(); }
+        },
+        spawnFile(id) {
+          if (!state.spawnedFiles.includes(id)) { state.spawnedFiles.push(id); save(); renderIcons(); renderMenu(); }
+        },
+        startFirewall,
+        resetSave
+      };
+    })();
+
+    function bodyForGame(container, heading, instructions, goal) {
+      container.classList.add("game-body");
+      container.append(el("h2", "app-heading", heading), el("p", "instructions", instructions));
+      if (goal) container.append(el("div", "goal-badge", goal));
+    }
+    function addRestart(container, callback, label = "Restart") {
+      const row = el("div", "button-row");
+      const button = el("button", "retro-button", label);
+      button.type = "button"; button.addEventListener("click", callback);
+      row.append(button); container.append(row); return button;
+    }
+
+    registerApp(makeApp("readme", "README.txt", "📄", true, (container) => {
+      const page = el("article", "notepad");
+      const h = el("h2", "", "NULL_OS v0.94 — QA FIELD NOTES");
+      const p1 = el("p", "", "Welcome, Momin. You have been hired as the QA tester for an abandoned operating system. Its desktop is alive, but its system sectors are corrupted.");
+      const p2 = el("p", "", "Play the bundled games and clear their bugs. Each repaired utility restores a corrupted sector, reveals files, and unlocks another app.");
+      const p3 = el("p", "", "Start with SNAKE.exe. Find the secret note on your desktop, then use its PIN and the override clue to open the vault. Follow the evidence all the way to the rogue process.");
+      const p4 = el("p", "", "Tip: desktop icons open with one click. Use the Start menu to revisit unlocked apps. Progress saves automatically in this browser.");
+      const p5 = el("p", "creator-credit", "CREATOR: MOMIN  ·  mominy2011@gmail.com");
+      page.append(h, p1, p2, p3, p4, p5); container.append(page);
+    }));
+
+    registerApp(makeApp("snake", "SNAKE.exe", "🐍", true, (container, api) => {
+      bodyForGame(container, "SNAKE.exe — Sector 1", "Arrow keys or WASD to steer. Eat the green data packets; avoid the walls and your tail.", "GOAL: 8 PTS TO PATCH SECTOR 1");
+      const status = el("div", "status-line");
+      const canvas = el("canvas", "game-canvas");
+      canvas.width = 400; canvas.height = 400; canvas.setAttribute("aria-label", "Snake game board");
+      const ctx = canvas.getContext("2d");
+      const high = Number(api.state.bestScores.snake) || 0;
+      let snake, direction, nextDirection, food, score, alive, won, timer;
+      const cell = 20, grid = 20;
+      function newFood() {
+        let point;
+        do { point = { x: Math.floor(Math.random() * grid), y: Math.floor(Math.random() * grid) }; }
+        while (snake.some(part => part.x === point.x && part.y === point.y));
+        return point;
+      }
+      function draw() {
+        ctx.fillStyle = "#101b15"; ctx.fillRect(0, 0, 400, 400);
+        ctx.strokeStyle = "#ffffff0c"; ctx.lineWidth = 1;
+        for (let i = 0; i <= 400; i += cell) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 400); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(400, i); ctx.stroke();
+        }
+        ctx.fillStyle = "#f1d45a"; ctx.fillRect(food.x * cell + 4, food.y * cell + 4, 12, 12);
+        snake.forEach((part, i) => {
+          ctx.fillStyle = i === 0 ? "#88ff9a" : "#22a750";
+          ctx.fillRect(part.x * cell + 1, part.y * cell + 1, cell - 2, cell - 2);
+        });
+        status.textContent = `SCORE ${score}  ·  BEST ${Math.max(high, score)}  ·  ${won ? "SECTOR PATCHED" : alive ? "RUNNING" : "SYSTEM HALTED"}`;
+      }
+      function endRun() {
+        alive = false; api.clearInterval(timer);
+        api.updateBestScore("snake", score);
+        if (!won) { api.playSound("error"); api.toast("Snake crashed. Restart and try again.", "error"); }
+      }
+      function tick() {
+        if (!alive) return;
+        direction = nextDirection;
+        const head = { x: snake[0].x + direction.x, y: snake[0].y + direction.y };
+        const eats = head.x === food.x && head.y === food.y;
+        const occupied = eats ? snake : snake.slice(0, -1);
+        if (head.x < 0 || head.x >= grid || head.y < 0 || head.y >= grid ||
+            occupied.some(part => part.x === head.x && part.y === head.y)) {
+          endRun(); draw(); return;
+        }
+        snake.unshift(head);
+        if (eats) {
+          score++; api.playSound("blip"); api.updateBestScore("snake", score);
+          if (score >= 8) {
+            won = true; api.completeGoal("snake"); api.unlockApp("breaker"); api.spawnFile("secret_note");
+            api.playSound("win"); api.toast("SECTOR 1 STABILIZED — BREAKER.exe unlocked. SECRET_NOTE.txt appeared!");
+            document.getElementById("desktop").classList.add("glitch-flash");
+            api.setTimeout(() => document.getElementById("desktop").classList.remove("glitch-flash"), 1200);
+            endRun();
+          } else food = newFood();
+        } else snake.pop();
+        draw();
+      }
+      function restart() {
+        if (timer) api.clearInterval(timer);
+        snake = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
+        direction = { x: 1, y: 0 }; nextDirection = { x: 1, y: 0 };
+        score = 0; alive = true; won = false; food = newFood();
+        timer = api.setInterval(tick, 110); draw();
+      }
+      api.onKey(event => {
+        const key = event.key.toLowerCase();
+        const directions = {
+          arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
+          arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0]
+        };
+        const move = directions[key];
+        if (move && (move[0] !== -nextDirection.x || move[1] !== -nextDirection.y)) {
+          nextDirection = { x: move[0], y: move[1] }; event.preventDefault();
+        }
+      });
+      container.append(status, canvas);
+      addRestart(container, restart, "Play Again");
+      restart();
+    }));
+
+    registerApp(makeApp("secret_note", "SECRET_NOTE.txt", "🗒️", false, container => {
+      const page = el("article", "notepad");
+      page.append(el("h2", "", "RECOVERED FRAGMENT // 01"));
+      page.append(el("p", "", "QA tester — the first sector is stable. The vault's four-digit PIN is:"));
+      const pin = el("p", "", "4 8 1 5");
+      pin.style.fontSize = "28px"; pin.style.fontWeight = "bold"; pin.style.letterSpacing = "8px";
+      page.append(pin, el("p", "", "A second key is hidden in the Breaker utility. Keep looking."));
+      container.append(page);
+    }));
+
+    registerApp(makeApp("vault", "LOCKED_VAULT.exe", "🔒", true, (container, api) => {
+      container.classList.add("game-body");
+      container.append(el("h2", "app-heading", "LOCKED_VAULT.exe"), el("p", "instructions", "Two-factor recovery: enter the PIN from SECRET_NOTE.txt and the six-character override key revealed by BREAKER.exe."));
+      const form = el("form", "vault-form");
+      const pinLabel = el("label", "", "4-digit PIN");
+      const pinInput = el("input", "retro-input"); pinInput.inputMode = "numeric"; pinInput.maxLength = 4;
+      pinInput.autocomplete = "off"; pinInput.setAttribute("aria-label", "4-digit PIN");
+      pinLabel.append(pinInput);
+      const keyLabel = el("label", "", "6-character override word");
+      const keyInput = el("input", "retro-input"); keyInput.maxLength = 6; keyInput.autocomplete = "off";
+      keyInput.setAttribute("aria-label", "6-character override word");
+      keyLabel.append(keyInput);
+      const submit = el("button", "retro-button", "Authenticate");
+      submit.type = "submit";
+      const status = el("div", "status-line", "VAULT STATUS: LOCKED");
+      form.append(pinLabel, keyLabel, submit);
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (pinInput.value.trim() === "4815" && keyInput.value.trim().toUpperCase() === "REBOOT") {
+          api.unlockApp("terminal"); api.playSound("win");
+          status.textContent = "ACCESS GRANTED — TERMINAL.exe is now available.";
+          api.toast("Vault opened. TERMINAL.exe unlocked.");
+        } else {
+          status.textContent = "ACCESS DENIED — check the recovered note and SYS clue.";
+          api.playSound("error");
+        }
+      });
+      container.append(form, status);
+      addRestart(container, () => { pinInput.value = ""; keyInput.value = ""; status.textContent = "VAULT STATUS: LOCKED"; }, "Clear fields");
+    }));
+
+    registerApp(makeApp("breaker", "BREAKER.exe", "🧱", false, (container, api) => {
+      bodyForGame(container, "BREAKER.exe — SYS Recovery", "Move the paddle with ← → / A D, mouse, or touch. Break every brick. The flashing SYS brick carries a key.");
+      const status = el("div", "status-line");
+      const canvas = el("canvas", "game-canvas");
+      canvas.width = 480; canvas.height = 320; canvas.setAttribute("aria-label", "Breakout game board");
+      const ctx = canvas.getContext("2d");
+      let paddleX, ball, bricks, lives, score, running, frameId, lastTime, sysFound, gameDone;
+      const paddle = { w: 82, h: 10, y: 294 }, radius = 6;
+      const colors = ["#55d678", "#9be853", "#f0d44b"];
+      function resetBall() {
+        ball = { x: 240, y: 255, vx: (Math.random() > .5 ? 1 : -1) * 145, vy: -185 };
+      }
+      function initBricks() {
+        bricks = [];
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {
+          bricks.push({ x: 20 + col * 74, y: 42 + row * 28, w: 64, h: 18, alive: true, sys: row === 0 && col === 2, row });
+        }
+      }
+      function draw() {
+        ctx.fillStyle = "#101b15"; ctx.fillRect(0, 0, 480, 320);
+        ctx.fillStyle = "#d9e7dc"; ctx.font = "12px monospace";
+        ctx.fillText(`SCORE ${score}    LIVES ${lives}`, 12, 20);
+        if (sysFound) { ctx.fillStyle = "#9effa8"; ctx.fillText("OVERRIDE KEY: REBOOT", 300, 20); }
+        bricks.forEach(brick => {
+          if (!brick.alive) return;
+          ctx.fillStyle = brick.sys && Math.floor(Date.now() / 220) % 2 ? "#fff16d" : brick.sys ? "#d9b500" : colors[brick.row];
+          ctx.fillRect(brick.x, brick.y, brick.w, brick.h);
+          ctx.strokeStyle = "#ffffff88"; ctx.strokeRect(brick.x + .5, brick.y + .5, brick.w - 1, brick.h - 1);
+          if (brick.sys) { ctx.fillStyle = "#221900"; ctx.font = "bold 11px monospace"; ctx.fillText("SYS", brick.x + 23, brick.y + 13); }
+        });
+        ctx.fillStyle = "#e9f4ec"; ctx.fillRect(paddleX, paddle.y, paddle.w, paddle.h);
+        ctx.fillStyle = "#8fffa1"; ctx.beginPath(); ctx.arc(ball.x, ball.y, radius, 0, Math.PI * 2); ctx.fill();
+        status.textContent = `${sysFound ? "OVERRIDE KEY: REBOOT  ·  " : "Break the flashing SYS brick for a clue.  ·  "}SCORE ${score}  ·  LIVES ${lives}  ·  BRICKS ${bricks.filter(b => b.alive).length}`;
+      }
+      function finishWin() {
+        if (gameDone) return;
+        gameDone = true; running = false;
+        api.completeGoal("breaker"); api.unlockApp("mines"); api.playSound("win");
+        api.toast("BREAKER cleared — MINES.exe unlocked.");
+        draw();
+      }
+      function loop(time) {
+        if (!running) return;
+        const dt = Math.min(.035, (time - (lastTime || time)) / 1000); lastTime = time;
+        const oldX = ball.x, oldY = ball.y;
+        ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+        if (ball.x < radius) { ball.x = radius; ball.vx = Math.abs(ball.vx); }
+        if (ball.x > 480 - radius) { ball.x = 480 - radius; ball.vx = -Math.abs(ball.vx); }
+        if (ball.y < radius + 24) { ball.y = radius + 24; ball.vy = Math.abs(ball.vy); }
+        if (ball.vy > 0 && oldY + radius <= paddle.y && ball.y + radius >= paddle.y &&
+            ball.x >= paddleX && ball.x <= paddleX + paddle.w) {
+          const hit = (ball.x - (paddleX + paddle.w / 2)) / (paddle.w / 2);
+          ball.vx = hit * 245; ball.vy = -Math.max(150, Math.abs(ball.vy));
+        }
+        const brick = bricks.find(b => b.alive && ball.x + radius > b.x && ball.x - radius < b.x + b.w &&
+          ball.y + radius > b.y && ball.y - radius < b.y + b.h);
+        if (brick) {
+          brick.alive = false; score += 10;
+          if (oldY + radius <= brick.y || oldY - radius >= brick.y + brick.h) ball.vy = -ball.vy;
+          else if (oldX + radius <= brick.x || oldX - radius >= brick.x + brick.w) ball.vx = -ball.vx;
+          else ball.vy = -ball.vy;
+          if (brick.sys) { sysFound = true; api.playSound("glitch"); api.toast("SYS brick decoded: OVERRIDE KEY: REBOOT"); }
+          else api.playSound("blip");
+        }
+        if (ball.y - radius > 320) {
+          lives--;
+          if (lives <= 0) {
+            running = false; gameDone = true; api.playSound("error");
+            status.textContent = `GAME OVER — SCORE ${score}. Restart to try again.`;
+            draw(); return;
+          }
+          resetBall();
+        }
+        if (bricks.every(b => !b.alive) || (sysFound && score >= 100)) { finishWin(); return; }
+        draw(); frameId = api.requestAnimationFrame(loop);
+      }
+      function restart() {
+        if (frameId) api.cancelAnimationFrame(frameId);
+        paddleX = (480 - paddle.w) / 2; lives = 3; score = 0; sysFound = false;
+        gameDone = false; running = true; lastTime = 0; initBricks(); resetBall(); draw();
+        frameId = api.requestAnimationFrame(loop);
+      }
+      function setPaddle(event) {
+        const rect = canvas.getBoundingClientRect();
+        const x = (event.clientX - rect.left) * (480 / rect.width);
+        paddleX = Math.max(0, Math.min(480 - paddle.w, x - paddle.w / 2));
+      }
+      api.on(canvas, "pointermove", setPaddle);
+      api.on(canvas, "pointerdown", setPaddle);
+      api.onKey(event => {
+        const key = event.key.toLowerCase();
+        if (key === "arrowleft" || key === "a") { paddleX = Math.max(0, paddleX - 28); event.preventDefault(); }
+        if (key === "arrowright" || key === "d") { paddleX = Math.min(480 - paddle.w, paddleX + 28); event.preventDefault(); }
+      });
+      container.append(status, canvas);
+      addRestart(container, restart);
+      restart();
+    }));
+
+    registerApp(makeApp("mines", "MINES.exe", "💣", false, (container, api) => {
+      bodyForGame(container, "MINES.exe — Data Recovery", "Reveal every safe sector. Right-click a cell to flag it, or enable Flag Mode for touch screens.", "GOAL: REVEAL ALL 56 SAFE CELLS");
+      const status = el("div", "status-line");
+      const board = el("div", "mines-board");
+      board.setAttribute("role", "grid"); board.setAttribute("aria-label", "8 by 8 minesweeper board");
+      const modeRow = el("div", "button-row");
+      const flagMode = el("button", "retro-button", "Flag Mode: Off");
+      flagMode.type = "button";
+      const restartButton = el("button", "retro-button", "Restart");
+      restartButton.type = "button";
+      modeRow.append(flagMode, restartButton);
+      let cells, flags, revealed, lost, won, flagging;
+      function neighbours(index) {
+        const x = index % 8, y = Math.floor(index / 8), result = [];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if ((dx || dy) && nx >= 0 && nx < 8 && ny >= 0 && ny < 8) result.push(ny * 8 + nx);
+        }
+        return result;
+      }
+      function updateStatus() {
+        status.textContent = `${flags} FLAGS  ·  ${revealed}/56 SAFE CELLS  ·  ${lost ? "MINE DETONATED — RESTART" : won ? "DATA RECOVERED" : "ACTIVE"}`;
+      }
+      function paint() {
+        board.replaceChildren();
+        cells.forEach((cell, index) => {
+          const button = el("button", `mine-cell${cell.revealed ? " revealed" : ""}${cell.mine && lost ? " mine-hit" : ""}`);
+          button.type = "button"; button.setAttribute("role", "gridcell");
+          button.setAttribute("aria-label", cell.revealed ? (cell.mine ? "Mine" : `${cell.adjacent} adjacent mines`) : cell.flagged ? "Flagged cell" : "Hidden cell");
+          if (cell.revealed) {
+            button.textContent = cell.mine ? "✹" : cell.adjacent ? String(cell.adjacent) : "";
+            button.dataset.number = String(cell.adjacent);
+          } else if (cell.flagged) button.textContent = "⚑";
+          button.addEventListener("click", () => {
+            if (lost || won) return;
+            if (flagging) toggleFlag(index); else reveal(index);
+          });
+          button.addEventListener("contextmenu", event => { event.preventDefault(); if (!lost && !won) toggleFlag(index); });
+          board.append(button);
+        });
+        updateStatus();
+      }
+      function toggleFlag(index) {
+        if (cells[index].revealed) return;
+        cells[index].flagged = !cells[index].flagged;
+        flags += cells[index].flagged ? 1 : -1; api.playSound("click"); paint();
+      }
+      function reveal(index) {
+        const cell = cells[index];
+        if (cell.revealed || cell.flagged) return;
+        cell.revealed = true;
+        if (cell.mine) {
+          lost = true; cells.forEach(c => { if (c.mine) c.revealed = true; });
+          api.playSound("error"); paint(); return;
+        }
+        revealed++; api.playSound("blip");
+        if (cell.adjacent === 0) {
+          const stack = [index], visited = new Set([index]);
+          while (stack.length) {
+            const current = stack.pop();
+            for (const next of neighbours(current)) {
+              if (visited.has(next) || cells[next].mine || cells[next].flagged) continue;
+              visited.add(next);
+              if (!cells[next].revealed) { cells[next].revealed = true; revealed++; }
+              if (cells[next].adjacent === 0) stack.push(next);
+            }
+          }
+        }
+        if (revealed === 56) {
+          won = true; api.completeGoal("mines"); api.spawnFile("admin_log");
+          api.playSound("win"); api.toast("All safe sectors recovered — ADMIN_LOG.txt appeared.");
+        }
+        paint();
+      }
+      function restart() {
+        cells = Array.from({ length: 64 }, () => ({ mine: false, adjacent: 0, revealed: false, flagged: false }));
+        const positions = new Set();
+        while (positions.size < 8) positions.add(Math.floor(Math.random() * 64));
+        positions.forEach(index => { cells[index].mine = true; });
+        cells.forEach((cell, index) => { if (!cell.mine) cell.adjacent = neighbours(index).filter(n => cells[n].mine).length; });
+        flags = 0; revealed = 0; lost = false; won = false; paint();
+      }
+      flagMode.addEventListener("click", () => {
+        flagging = !flagging; flagMode.textContent = `Flag Mode: ${flagging ? "On" : "Off"}`;
+        flagMode.classList.toggle("pressed", flagging);
+      });
+      restartButton.addEventListener("click", restart);
+      container.append(status, board, modeRow);
+      restart();
+    }));
+
+    registerApp(makeApp("admin_log", "ADMIN_LOG.txt", "📋", false, container => {
+      const page = el("article", "notepad");
+      page.append(
+        el("h2", "", "ADMINISTRATOR INCIDENT LOG"),
+        el("p", "", "Recovered from the final safe sector. All utilities were sabotaged by a rogue process calling itself NULL."),
+        el("p", "", "The process lives inside TERMINAL.exe and has been intercepting QA commands. The SYS brick's override key is the only way to expose it."),
+        el("p", "", "Run `help`, inspect the files with `ls` and `cat`, scan the system, then issue `override REBOOT` to launch Firewall Defense."),
+        el("p", "creator-credit", "LOG SIGNATURE: SYSTEM ADMIN // RECOVERY COMPLETE")
+      );
+      container.append(page);
+    }));
+
+    registerApp(makeApp("terminal", "TERMINAL.exe", "⌨️", false, (container, api) => {
+      container.classList.add("game-body");
+      container.append(el("h2", "app-heading", "TERMINAL.exe — Restricted Shell"), el("p", "instructions", "Enter commands below. The firewall challenge is timed; click every incoming [VIRUS] window."));
+      const shell = el("div", "terminal");
+      const output = el("div", "terminal-output");
+      output.setAttribute("aria-live", "polite");
+      const form = el("form", "terminal-form");
+      const prompt = el("span", "", "QA@NULL_OS&gt;");
+      const input = el("input"); input.autocomplete = "off"; input.spellcheck = false; input.setAttribute("aria-label", "Terminal command");
+      form.append(prompt, input); shell.append(output, form); container.append(shell);
+      const restart = el("button", "retro-button", "Restart Firewall");
+      restart.type = "button"; restart.hidden = !api.state.completedGoals.includes("firewall");
+      container.append(restart);
+      function line(text, className = "") {
+        const item = el("div", className, text); output.append(item); output.scrollTop = output.scrollHeight;
+      }
+      function listFiles() {
+        const files = ["README.txt"];
+        if (api.state.spawnedFiles.includes("secret_note")) files.push("SECRET_NOTE.txt");
+        if (api.state.spawnedFiles.includes("admin_log")) files.push("ADMIN_LOG.txt");
+        return files;
+      }
+      function cat(name) {
+        const normalized = name.toLowerCase();
+        if (normalized === "readme.txt") return "QA briefing: repair all utilities to restore system integrity.";
+        if (normalized === "secret_note.txt" && api.state.spawnedFiles.includes("secret_note")) return "PIN: 4815. The override key is recovered from BREAKER.exe.";
+        if (normalized === "admin_log.txt" && api.state.spawnedFiles.includes("admin_log")) return "Incident: rogue process NULL is embedded in TERMINAL.exe. Run override REBOOT.";
+        return `cat: ${name || "(missing filename)"}: file not found`;
+      }
+      function startChallenge() {
+        input.disabled = true; restart.hidden = true;
+        line("OVERRIDE ACCEPTED. FIREWALL BREACH DETECTED — ZAP 12 VIRUSES IN 15 SECONDS.", "terminal-good");
+        api.playSound("glitch");
+        api.startFirewall(() => {
+          api.completeGoal("firewall"); api.playSound("win");
+          line("THREAT NEUTRALIZED. NULL PROCESS TERMINATED.", "terminal-good");
+          line("QA CERTIFIED — SYSTEM RESTORED. Excellent work, tester.", "terminal-good");
+          input.disabled = false; restart.hidden = true;
+          api.state.completionTime = Math.max(0, Date.now() - api.state.startedAt); api.save();
+          api.unlockApp("victory"); api.toast("Firewall defeated. NULL_OS is QA certified.");
+          api.setTimeout(() => api.openApp("victory"), 700);
+        }, () => {
+          line("FIREWALL BREACH — the virus swarm overwhelmed the session. Try again.", "terminal-bad");
+          input.disabled = false; restart.hidden = false; input.focus();
+        });
+      }
+      function execute(raw) {
+        const command = raw.trim();
+        if (!command) return;
+        line(`QA@NULL_OS> ${command}`);
+        const [verb, ...args] = command.split(/\s+/);
+        const rest = args.join(" ");
+        switch (verb.toLowerCase()) {
+          case "help":
+            line("Commands: help | ls | cat <filename> | scan | override <word>");
+            break;
+          case "ls":
+            line(listFiles().join("   "));
+            break;
+          case "cat":
+            line(cat(rest));
+            break;
+          case "scan":
+            line(`INTEGRITY: ${Math.max(0, 100 - api.state.completedGoals.length * 25)}%  ·  PATCHED: ${api.state.completedGoals.join(", ") || "none"}`);
+            line(api.state.completedGoals.includes("mines") ? "WARNING: NULL PROCESS DETECTED IN TERMINAL.EXE" : "No terminal threat signature found. Recover more system sectors.");
+            break;
+          case "override":
+            if (rest.toUpperCase() === "REBOOT" && rest.length === 6) {
+              if (api.state.completedGoals.includes("firewall")) line("Firewall already cleared. System is certified.");
+              else startChallenge();
+            } else { line("OVERRIDE REJECTED — key must be 6 characters.", "terminal-bad"); api.playSound("error"); }
+            break;
+          default: line(`Unknown command: ${verb}. Type help for supported commands.`);
+        }
+      }
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (input.disabled) return;
+        const command = input.value; input.value = ""; execute(command);
+      });
+      restart.addEventListener("click", () => {
+        if (input.disabled) return;
+        input.disabled = true; restart.hidden = true;
+        startChallenge();
+      });
+      line("NULL_OS RECOVERY TERMINAL — type help to begin.");
+      if (api.state.completedGoals.includes("firewall")) line("System certified. NULL process is no longer active.");
+      else if (api.state.spawnedFiles.includes("admin_log")) line("ADMIN LOG detected. The rogue process is listening.");
+    }));
+
+    registerApp(makeApp("victory", "QA_CERTIFIED.txt", "🏆", false, container => {
+      const page = el("article", "notepad");
+      page.append(el("h2", "", "NULL_OS v0.94 — QA CERTIFIED"));
+      const time = OS.state.completionTime ?? Math.max(0, Date.now() - OS.state.startedAt);
+      const seconds = Math.floor(time / 1000);
+      const duration = `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+      page.append(el("p", "", `Completion time: ${duration}`));
+      page.append(el("p", "", `Utilities repaired: ${OS.state.completedGoals.length}/4`));
+      page.append(el("p", "", `Best Snake score: ${Number(OS.state.bestScores.snake) || 0}`));
+      page.append(el("p", "", `New Game+ sessions: ${OS.state.newGamePlus}`));
+      page.append(el("p", "", "The rogue process has been contained. The desktop is yours again."));
+      const button = el("button", "retro-button", "New Game+");
+      button.type = "button";
+      button.addEventListener("click", OS.resetSave);
+      page.append(button, el("p", "creator-credit", "Created by Momin · mominy2011@gmail.com"));
+      container.append(page);
+    }));
+
+    OS.refresh();
+    OS.openApp("readme");
+  </script>
+</body>
+</html>
